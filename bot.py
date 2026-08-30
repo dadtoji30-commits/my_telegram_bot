@@ -6,8 +6,8 @@ from http.server import HTTPServer, BaseHTTPRequestHandler
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import ApplicationBuilder, CommandHandler, CallbackQueryHandler, ContextTypes, MessageHandler, filters
 
-# ⚠️ YAHAN APNI TELEGRAM USER ID DAAL (Numbers me)
-ADMIN_ID = 6644658064  # Example: 6644658064
+# ⚠️ TELEGRAM USER ID
+ADMIN_ID = 6644658064
 
 active_chats = {}
 user_games = {}
@@ -87,26 +87,140 @@ def is_admin(user_id):
 # Start Command
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
-        "Yo bhai! 👋 Tera Personal Dost Bot Ready Hai.\n\n"
-        "👑 **Owner Custom Commands:**\n"
-        "👉 `/loop <message>` - Apna custom message continuously bhejne ke liye\n"
-        "👉 `/stop` - Custom loop rokne ke liye\n\n"
+        "Yo bhai! 👋 Tera Personal Bot Ready Hai.\n\n"
+        "👑 **Owner Commands:**\n"
+        "👉 `/loop <message>` - Fast continuous loop message (1 sec)\n"
+        "👉 `/ordertostopspam` - Spam/Loop rokne ke liye 🛑\n\n"
         "🎮 **Friend & Game Commands:**\n"
-        "👉 `/start_chat` - 100+ Non-stop random dost baatein\n"
-        "👉 `/stop_chat` - Random baatein stop karne ke liye\n"
-        "👉 `/game` - Games (Rock Paper Scissors & Guessing Game)"
+        "👉 `/start_chat` - Fast random dost baatein (2 sec)\n"
+        "👉 `/game` - Games (Rock Paper Scissors & Guessing)"
     )
 
-# 👑 CUSTOM LOOP COMMAND (ONLY ADMIN)
+# 👑 FAST CUSTOM LOOP (1 SEC DELAY)
 async def custom_loop(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_id = update.effective_user.id
     chat_id = update.effective_chat.id
 
     if not is_admin(user_id):
-        await update.message.reply_text("⛔ **Access Denied!** Ye command sirf mere Owner ke liye hai!")
+        await update.message.reply_text("⛔ **Access Denied!** Ye command sirf Owner ke liye hai!")
         return
 
     if not context.args:
+        await update.message.reply_text("⚠️ Message bhi likho bhai!\nExample: `/loop Tu mera sabse achha dost hai`")
+        return
+
+    custom_text = " ".join(context.args)
+    custom_loops[chat_id] = True
+
+    await update.message.reply_text(f"🚀 **Fast Loop Started!**\nRokne ke liye `/ordertostopspam` bhej.")
+
+    while custom_loops.get(chat_id, False):
+        await context.bot.send_message(chat_id=chat_id, text=custom_text)
+        await asyncio.sleep(1)  # FAST 1 SECOND SPEED
+
+# 👑 NEW UNIQUE COMMAND TO STOP SPAM/LOOP
+async def order_to_stop_spam(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user_id = update.effective_user.id
+    chat_id = update.effective_chat.id
+
+    if not is_admin(user_id):
+        await update.message.reply_text("⛔ **Access Denied!**")
+        return
+
+    custom_loops[chat_id] = False
+    active_chats[chat_id] = False
+    await update.message.reply_text("🛑 **SPAM AND LOOPS INSTANTLY STOPPED!**")
+
+# Friendly Auto Chat (2 SEC DELAY)
+async def start_chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    chat_id = update.effective_chat.id
+    if active_chats.get(chat_id, False):
+        await update.message.reply_text("Bhai pehle se chat chalu hai! Rokne ke liye /ordertostopspam bhej.")
+        return
+
+    active_chats[chat_id] = True
+    await update.message.reply_text("Done bhai! Fast mode me baatein shuru 🔥")
+
+    while active_chats.get(chat_id, False):
+        msg = random.choice(FRIENDLY_MESSAGES)
+        await context.bot.send_message(chat_id=chat_id, text=msg)
+        await asyncio.sleep(2)  # FAST 2 SECONDS SPEED
+
+# Games Logic
+async def game(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    keyboard = [
+        [InlineKeyboardButton("🪨 Rock, 📄 Paper, ✂️ Scissors", callback_data='rps')],
+        [InlineKeyboardButton("🎲 Number Guessing Game", callback_data='num_game')]
+    ]
+    reply_markup = InlineKeyboardMarkup(keyboard)
+    await update.message.reply_text("Kaun sa game khelega bhai? Choose kar 👇", reply_markup=reply_markup)
+
+async def button_click(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+
+    if query.data == 'rps':
+        keyboard = [
+            [InlineKeyboardButton("🪨 Rock", callback_data='rps_rock'),
+             InlineKeyboardButton("📄 Paper", callback_data='rps_paper'),
+             InlineKeyboardButton("✂️ Scissors", callback_data='rps_scissors')]
+        ]
+        await query.edit_message_text("Rock, Paper, ya Scissors choose kar! 🎮", reply_markup=InlineKeyboardMarkup(keyboard))
+
+    elif query.data.startswith('rps_'):
+        user_choice = query.data.split('_')[1]
+        bot_choice = random.choice(['rock', 'paper', 'scissors'])
+        
+        if user_choice == bot_choice:
+            result = "Tie ho gaya! 🤝"
+        elif (user_choice == 'rock' and bot_choice == 'scissors') or \
+             (user_choice == 'paper' and bot_choice == 'rock') or \
+             (user_choice == 'scissors' and bot_choice == 'paper'):
+            result = "Tu Jeet Gaya! 🎉🔥"
+        else:
+            result = "Tera Bhai Jeet Gaya! 😎"
+
+        await query.edit_message_text(f"Tu: {user_choice.upper()}\nMai: {bot_choice.upper()}\n\n👉 **{result}**")
+
+    elif query.data == 'num_game':
+        secret_num = random.randint(1, 10)
+        user_games[query.from_user.id] = secret_num
+        await query.edit_message_text("Maine 1 se 10 ke beech number socha hai! Guess karke chat me bhej 🤔")
+
+async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user_id = update.effective_user.id
+    if user_id in user_games:
+        try:
+            guess = int(update.message.text.strip())
+            secret = user_games[user_id]
+            if guess == secret:
+                await update.message.reply_text(f"Ek number!! 🎉 Sahi guess kiya! Number {secret} tha! 🔥")
+                del user_games[user_id]
+            elif guess < secret:
+                await update.message.reply_text("Thoda BADA number guess kar! ⬆️")
+            else:
+                await update.message.reply_text("Thoda CHHOTA number guess kar! ⬇️")
+        except ValueError:
+            pass
+
+if __name__ == '__main__':
+    BOT_TOKEN = os.environ.get("BOT_TOKEN")
+    if not BOT_TOKEN:
+        print("BOT_TOKEN Missing!")
+        exit(1)
+
+    app = ApplicationBuilder().token(BOT_TOKEN).build()
+
+    app.add_handler(CommandHandler("start", start))
+    app.add_handler(CommandHandler("loop", custom_loop))
+    app.add_handler(CommandHandler("ordertostopspam", order_to_stop_spam))
+    app.add_handler(CommandHandler("start_chat", start_chat))
+    app.add_handler(CommandHandler("game", game))
+    app.add_handler(CallbackQueryHandler(button_click))
+    app.add_handler(MessageHandler(filters.TEXT & (~filters.COMMAND), handle_text))
+
+    print("Bot is running...")
+    app.run_polling()
         await update.message.reply_text("⚠️ Message bhi likho bhai!\nExample: `/loop Tu mera sabse achha dost hai`")
         return
 
