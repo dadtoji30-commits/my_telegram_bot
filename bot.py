@@ -112,11 +112,11 @@ async def custom_loop(update: Update, context: ContextTypes.DEFAULT_TYPE):
     custom_text = " ".join(context.args)
     custom_loops[chat_id] = True
 
-    await update.message.reply_text(f"🚀 **Fast Loop Started!**\nRokne ke liye `/ordertostopspam` bhej.")
+    await update.message.reply_text("🚀 **Fast Loop Started!**\nRokne ke liye `/ordertostopspam` bhej.")
 
     while custom_loops.get(chat_id, False):
         await context.bot.send_message(chat_id=chat_id, text=custom_text)
-        await asyncio.sleep(1)  # FAST 1 SECOND SPEED
+        await asyncio.sleep(1)
 
 # 👑 NEW UNIQUE COMMAND TO STOP SPAM/LOOP
 async def order_to_stop_spam(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -144,7 +144,7 @@ async def start_chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
     while active_chats.get(chat_id, False):
         msg = random.choice(FRIENDLY_MESSAGES)
         await context.bot.send_message(chat_id=chat_id, text=msg)
-        await asyncio.sleep(2)  # FAST 2 SECONDS SPEED
+        await asyncio.sleep(2)
 
 # Games Logic
 async def game(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -215,132 +215,6 @@ if __name__ == '__main__':
     app.add_handler(CommandHandler("loop", custom_loop))
     app.add_handler(CommandHandler("ordertostopspam", order_to_stop_spam))
     app.add_handler(CommandHandler("start_chat", start_chat))
-    app.add_handler(CommandHandler("game", game))
-    app.add_handler(CallbackQueryHandler(button_click))
-    app.add_handler(MessageHandler(filters.TEXT & (~filters.COMMAND), handle_text))
-
-    print("Bot is running...")
-    app.run_polling()
-        await update.message.reply_text("⚠️ Message bhi likho bhai!\nExample: `/loop Tu mera sabse achha dost hai`")
-        return
-
-    custom_text = " ".join(context.args)
-    custom_loops[chat_id] = True
-
-    await update.message.reply_text(f"🚀 **Custom Loop Started!**\nMessage: \"{custom_text}\"\n\nRokne ke liye `/stop` bhej.")
-
-    while custom_loops.get(chat_id, False):
-        await context.bot.send_message(chat_id=chat_id, text=custom_text)
-        await asyncio.sleep(5)
-
-# 👑 STOP CUSTOM LOOP (ONLY ADMIN)
-async def stop_custom_loop(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    user_id = update.effective_user.id
-    chat_id = update.effective_chat.id
-
-    if not is_admin(user_id):
-        await update.message.reply_text("⛔ **Access Denied!** Tum is loop ko stop nahi kar sakte!")
-        return
-
-    if custom_loops.get(chat_id, False):
-        custom_loops[chat_id] = False
-        await update.message.reply_text("🛑 **Custom Loop Stopped!**")
-    else:
-        await update.message.reply_text("Bhai koi custom loop chal hi nahi raha hai! 😅")
-
-# Friendly 100+ Auto Chat
-async def start_chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    chat_id = update.effective_chat.id
-    if active_chats.get(chat_id, False):
-        await update.message.reply_text("Bhai mai pehle se baatein kar raha hoon! Stop ke liye /stop_chat bhej.")
-        return
-
-    active_chats[chat_id] = True
-    await update.message.reply_text("Done bhai! 100+ messages ki list me se baatein shuru 🔥")
-
-    while active_chats.get(chat_id, False):
-        msg = random.choice(FRIENDLY_MESSAGES)
-        await context.bot.send_message(chat_id=chat_id, text=msg)
-        await asyncio.sleep(6)
-
-async def stop_chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    chat_id = update.effective_chat.id
-    if active_chats.get(chat_id, False):
-        active_chats[chat_id] = False
-        await update.message.reply_text("Thik hai bhai! Break leta hoon. 👍")
-    else:
-        await update.message.reply_text("Bhai mai toh shant hi tha! 😅")
-
-# Games Logic
-async def game(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    keyboard = [
-        [InlineKeyboardButton("🪨 Rock, 📄 Paper, ✂️ Scissors", callback_data='rps')],
-        [InlineKeyboardButton("🎲 Number Guessing Game", callback_data='num_game')]
-    ]
-    reply_markup = InlineKeyboardMarkup(keyboard)
-    await update.message.reply_text("Kaun sa game khelega bhai? Choose kar 👇", reply_markup=reply_markup)
-
-async def button_click(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    query = update.callback_query
-    await query.answer()
-
-    if query.data == 'rps':
-        keyboard = [
-            [InlineKeyboardButton("🪨 Rock", callback_data='rps_rock'),
-             InlineKeyboardButton("📄 Paper", callback_data='rps_paper'),
-             InlineKeyboardButton("✂️ Scissors", callback_data='rps_scissors')]
-        ]
-        await query.edit_message_text("Rock, Paper, ya Scissors choose kar! 🎮", reply_markup=InlineKeyboardMarkup(keyboard))
-
-    elif query.data.startswith('rps_'):
-        user_choice = query.data.split('_')[1]
-        bot_choice = random.choice(['rock', 'paper', 'scissors'])
-        
-        if user_choice == bot_choice:
-            result = "Tie ho gaya! 🤝"
-        elif (user_choice == 'rock' and bot_choice == 'scissors') or \
-             (user_choice == 'paper' and bot_choice == 'rock') or \
-             (user_choice == 'scissors' and bot_choice == 'paper'):
-            result = "Tu Jeet Gaya! 🎉🔥"
-        else:
-            result = "Tera Bhai Jeet Gaya! 😎"
-
-        await query.edit_message_text(f"Tu: {user_choice.upper()}\nMai: {bot_choice.upper()}\n\n👉 **{result}**\n\nDobara khelne ke liye /game bhej!")
-
-    elif query.data == 'num_game':
-        secret_num = random.randint(1, 10)
-        user_games[query.from_user.id] = secret_num
-        await query.edit_message_text("Maine 1 se 10 ke beech number socha hai! Guess karke chat me bhej 🤔")
-
-async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    user_id = update.effective_user.id
-    if user_id in user_games:
-        try:
-            guess = int(update.message.text.strip())
-            secret = user_games[user_id]
-            if guess == secret:
-                await update.message.reply_text(f"Ek number!! 🎉 Sahi guess kiya! Number {secret} tha! 🔥")
-                del user_games[user_id]
-            elif guess < secret:
-                await update.message.reply_text("Thoda BADA number guess kar! ⬆️")
-            else:
-                await update.message.reply_text("Thoda CHHOTA number guess kar! ⬇️")
-        except ValueError:
-            pass
-
-if __name__ == '__main__':
-    BOT_TOKEN = os.environ.get("BOT_TOKEN")
-    if not BOT_TOKEN:
-        print("BOT_TOKEN Missing!")
-        exit(1)
-
-    app = ApplicationBuilder().token(BOT_TOKEN).build()
-
-    app.add_handler(CommandHandler("start", start))
-    app.add_handler(CommandHandler("loop", custom_loop))
-    app.add_handler(CommandHandler("stop", stop_custom_loop))
-    app.add_handler(CommandHandler("start_chat", start_chat))
-    app.add_handler(CommandHandler("stop_chat", stop_chat))
     app.add_handler(CommandHandler("game", game))
     app.add_handler(CallbackQueryHandler(button_click))
     app.add_handler(MessageHandler(filters.TEXT & (~filters.COMMAND), handle_text))
