@@ -1,5 +1,4 @@
 import os
-import asyncio
 import random
 from threading import Thread
 from http.server import HTTPServer, BaseHTTPRequestHandler
@@ -9,11 +8,9 @@ from telegram.ext import ApplicationBuilder, CommandHandler, CallbackQueryHandle
 # ⚠️ TELEGRAM USER ID
 ADMIN_ID = 6644658064
 
-active_chats = {}
 user_games = {}
-custom_loops = {}
 
-# Dummy Web Server to fix Render Port Timeout Issue
+# Dummy Web Server for Render
 class DummyServer(BaseHTTPRequestHandler):
     def do_GET(self):
         self.send_response(200)
@@ -26,10 +23,8 @@ def run_web_server():
     server = HTTPServer(('0.0.0.0', port), DummyServer)
     server.serve_forever()
 
-# Start background web server thread
 Thread(target=run_web_server, daemon=True).start()
 
-# 100+ Friendly Messages List
 FRIENDLY_MESSAGES = [
     "Aur bhai! Kya chal raha hai?", "Arre Sun, ek baat bata... bored to nahi ho raha na?",
     "Bhai thoda rest bhi kar le, kitna phone chalayega! 😂", "Bata na yar, aaj kya special kiya?",
@@ -84,41 +79,58 @@ FRIENDLY_MESSAGES = [
 def is_admin(user_id):
     return user_id == ADMIN_ID
 
-# Start Command
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
-        "Yo bhai! 👋 Tera Personal Bot Ready Hai.\n\n"
+        "Yo bhai! Tera Personal Bot Ready Hai.\n\n"
         "👑 **Owner Commands:**\n"
-        "👉 `/loop <message>` - Fast continuous loop message (1 sec)\n"
+        "👉 `/loop <message>` - Continuous loop message\n"
         "👉 `/ordertostopspam` - Spam/Loop rokne ke liye 🛑\n\n"
         "🎮 **Friend & Game Commands:**\n"
-        "👉 `/start_chat` - Fast random dost baatein (2 sec)\n"
+        "👉 `/start_chat` - Fast random dost baatein\n"
         "👉 `/game` - Games (Rock Paper Scissors & Guessing)"
     )
 
-# 👑 FAST CUSTOM LOOP (2 SEC DELAY)
+# Repeating Job Handlers (No while-loops to avoid freezes)
+async def send_loop_msg(context: ContextTypes.DEFAULT_TYPE):
+    job = context.job
+    await context.bot.send_message(chat_id=job.chat_id, text=job.data)
+
+async def send_chat_msg(context: ContextTypes.DEFAULT_TYPE):
+    job = context.job
+    msg = random.choice(FRIENDLY_MESSAGES)
+    await context.bot.send_message(chat_id=job.chat_id, text=msg)
+
 async def custom_loop(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_id = update.effective_user.id
     chat_id = update.effective_chat.id
 
     if not is_admin(user_id):
-        await update.message.reply_text("⛔ **Access Denied!** Ye command sirf Owner ke liye hai!")
+        await update.message.reply_text("⛔ **Access Denied!**")
         return
 
     if not context.args:
         await update.message.reply_text("⚠️ Message bhi likho bhai!\nExample: `/loop Tu mera sabse achha dost hai`")
         return
 
+    # Clear existing jobs
+    current_jobs = context.job_queue.get_jobs_by_name(str(chat_id))
+    for job in current_jobs:
+        job.schedule_removal()
+
     custom_text = " ".join(context.args)
-    custom_loops[chat_id] = True
+    context.job_queue.run_repeating(send_loop_msg, interval=2, first=0, chat_id=chat_id, data=custom_text, name=str(chat_id))
+    await update.message.reply_text("🚀 **Continuous Loop Started!**\nRokne ke liye `/ordertostopspam` bhej.")
 
-    await update.message.reply_text("🚀 **Fast Loop Started!**\nRokne ke liye `/ordertostopspam` bhej.")
+async def start_chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    chat_id = update.effective_chat.id
+    
+    current_jobs = context.job_queue.get_jobs_by_name(str(chat_id))
+    for job in current_jobs:
+        job.schedule_removal()
 
-    while custom_loops.get(chat_id, False):
-        await context.bot.send_message(chat_id=chat_id, text=custom_text)
-        await asyncio.sleep(2)
+    context.job_queue.run_repeating(send_chat_msg, interval=3, first=0, chat_id=chat_id, name=str(chat_id))
+    await update.message.reply_text("Done bhai! Auto chat shuru 🔥")
 
-# 👑 NEW UNIQUE COMMAND TO STOP SPAM/LOOP
 async def order_to_stop_spam(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_id = update.effective_user.id
     chat_id = update.effective_chat.id
@@ -127,33 +139,18 @@ async def order_to_stop_spam(update: Update, context: ContextTypes.DEFAULT_TYPE)
         await update.message.reply_text("⛔ **Access Denied!**")
         return
 
-    custom_loops[chat_id] = False
-    active_chats[chat_id] = False
-    await update.message.reply_text("🛑 **SPAM AND LOOPS INSTANTLY STOPPED!**")
+    current_jobs = context.job_queue.get_jobs_by_name(str(chat_id))
+    for job in current_jobs:
+        job.schedule_removal()
 
-# Friendly Auto Chat (3 SEC DELAY)
-async def start_chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    chat_id = update.effective_chat.id
-    if active_chats.get(chat_id, False):
-        await update.message.reply_text("Bhai pehle se chat chalu hai! Rokne ke liye /ordertostopspam bhej.")
-        return
+    await update.message.reply_text("🛑 **ALL LOOPS INSTANTLY STOPPED!**")
 
-    active_chats[chat_id] = True
-    await update.message.reply_text("Done bhai! Fast mode me baatein shuru 🔥")
-
-    while active_chats.get(chat_id, False):
-        msg = random.choice(FRIENDLY_MESSAGES)
-        await context.bot.send_message(chat_id=chat_id, text=msg)
-        await asyncio.sleep(3)
-
-# Games Logic
 async def game(update: Update, context: ContextTypes.DEFAULT_TYPE):
     keyboard = [
         [InlineKeyboardButton("🪨 Rock, 📄 Paper, ✂️ Scissors", callback_data='rps')],
         [InlineKeyboardButton("🎲 Number Guessing Game", callback_data='num_game')]
     ]
-    reply_markup = InlineKeyboardMarkup(keyboard)
-    await update.message.reply_text("Kaun sa game khelega bhai? Choose kar 👇", reply_markup=reply_markup)
+    await update.message.reply_text("Kaun sa game khelega bhai? Choose kar 👇", reply_markup=InlineKeyboardMarkup(keyboard))
 
 async def button_click(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
