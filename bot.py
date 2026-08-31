@@ -96,7 +96,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "👉 `/game` - Games (Rock Paper Scissors & Guessing)"
     )
 
-# 👑 FAST CUSTOM LOOP (1 SEC DELAY)
+# 👑 FAST CUSTOM LOOP (2 SEC DELAY)
 async def custom_loop(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_id = update.effective_user.id
     chat_id = update.effective_chat.id
@@ -116,7 +116,7 @@ async def custom_loop(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     while custom_loops.get(chat_id, False):
         await context.bot.send_message(chat_id=chat_id, text=custom_text)
-        await asyncio.sleep(1)
+        await asyncio.sleep(2)
 
 # 👑 NEW UNIQUE COMMAND TO STOP SPAM/LOOP
 async def order_to_stop_spam(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -131,7 +131,7 @@ async def order_to_stop_spam(update: Update, context: ContextTypes.DEFAULT_TYPE)
     active_chats[chat_id] = False
     await update.message.reply_text("🛑 **SPAM AND LOOPS INSTANTLY STOPPED!**")
 
-# Friendly Auto Chat (2 SEC DELAY)
+# Friendly Auto Chat (3 SEC DELAY)
 async def start_chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
     chat_id = update.effective_chat.id
     if active_chats.get(chat_id, False):
@@ -144,7 +144,7 @@ async def start_chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
     while active_chats.get(chat_id, False):
         msg = random.choice(FRIENDLY_MESSAGES)
         await context.bot.send_message(chat_id=chat_id, text=msg)
-        await asyncio.sleep(2)
+        await asyncio.sleep(3)
 
 # Games Logic
 async def game(update: Update, context: ContextTypes.DEFAULT_TYPE):
